@@ -2985,15 +2985,27 @@
         }
         #mesh-bg::before {
             width: 900px; height: 900px;
-            top: -300px; left: -250px;
+            top: -420px; left: -380px;
             background: radial-gradient(circle, #0066ff 0%, transparent 65%);
         }
         #mesh-bg::after {
             width: 800px; height: 800px;
-            bottom: -250px; right: -250px;
+            bottom: -380px; right: -380px;
             background: radial-gradient(circle, #00c4ff 0%, transparent 65%);
             animation-direction: alternate-reverse;
             animation-duration: 22s;
+        }
+        @media (max-width: 768px) {
+            #mesh-bg::before {
+                width: 500px; height: 500px;
+                top: -320px; left: -280px;
+                opacity: 0.18;
+            }
+            #mesh-bg::after {
+                width: 450px; height: 450px;
+                bottom: -300px; right: -280px;
+                opacity: 0.18;
+            }
         }
         #mesh-spot {
             position: absolute;
@@ -4821,7 +4833,6 @@ function initStickyCta() {
 /* ===== Before/After Comparison Slider ===== */
 (function () {
     var CDN = 'https://vz-e20bdaa4-351.b-cdn.net';
-
     var PAIRS = [
         { pro: '99f78906-5174-4e0c-a17c-e532a1761327', phone: '2a24cfb9-88e4-44d3-a087-9a70696eb93d' },
         { pro: '0b30e86f-a20e-4209-a5d7-5dcf1651c351', phone: 'e1ceb6a6-d523-4e76-8719-f583d826e29e' },
@@ -4841,19 +4852,41 @@ function initStickyCta() {
 
     if (!wrap) return;
 
-    var isDragging    = false;
-    var sliderPct     = 50;
-    var introPlayed   = false;
-    var hintDismissed = false;
+    var isDragging     = false;
+    var sliderPct      = 50;
+    var introPlayed    = false;
+    var hintDismissed  = false;
     var currentPairIdx = 0;
+    var loadSeq        = 0;
+    var syncRAF        = null;
+    var isBusy         = false;
 
-    /* ---- slider ---- */
+    /* ─── Loading overlay – hides black-decode frames ─── */
+    var overlay = document.createElement('div');
+    overlay.style.cssText =
+        'position:absolute;inset:0;z-index:20;background:#000;' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'transition:opacity 0.35s ease;border-radius:inherit;pointer-events:none;';
+    overlay.innerHTML =
+        '<div style="width:36px;height:36px;border:3px solid rgba(0,212,255,0.18);' +
+        'border-top-color:#00d4ff;border-radius:50%;animation:baSpin 0.75s linear infinite;"></div>';
+    if (!document.getElementById('baSpinKf')) {
+        var kf = document.createElement('style');
+        kf.id = 'baSpinKf';
+        kf.textContent = '@keyframes baSpin{to{transform:rotate(360deg)}}';
+        document.head.appendChild(kf);
+    }
+    wrap.appendChild(overlay);
+
+    function showOverlay() { overlay.style.opacity = '1'; overlay.style.pointerEvents = 'auto'; }
+    function hideOverlay() { overlay.style.opacity = '0'; overlay.style.pointerEvents = 'none'; }
+
+    /* ─── Slider ─── */
     function applySlider(pct) {
         sliderPct = Math.max(2, Math.min(98, pct));
         divider.style.left = sliderPct + '%';
         videoPro.style.clipPath = 'inset(0 ' + (100 - sliderPct).toFixed(2) + '% 0 0)';
     }
-
     function pctFromEvent(e) {
         var rect = wrap.getBoundingClientRect();
         var clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -4866,115 +4899,156 @@ function initStickyCta() {
         dragHint.classList.add('hidden');
     }
 
-    /* ---- drag ---- */
+    /* ─── Drag / touch ─── */
     wrap.addEventListener('mousedown', function (e) {
-        isDragging = true;
-        wrap.style.cursor = 'grabbing';
-        dismissHint();
-        applySlider(pctFromEvent(e));
+        isDragging = true; wrap.style.cursor = 'grabbing';
+        dismissHint(); applySlider(pctFromEvent(e));
     });
     wrap.addEventListener('touchstart', function (e) {
-        isDragging = true;
-        dismissHint();
-        applySlider(pctFromEvent(e));
+        isDragging = true; dismissHint(); applySlider(pctFromEvent(e));
     }, { passive: true });
-    window.addEventListener('mousemove', function (e) {
-        if (isDragging) applySlider(pctFromEvent(e));
-    });
-    window.addEventListener('touchmove', function (e) {
-        if (isDragging) applySlider(pctFromEvent(e));
-    }, { passive: true });
+    window.addEventListener('mousemove', function (e) { if (isDragging) applySlider(pctFromEvent(e)); });
+    window.addEventListener('touchmove', function (e) { if (isDragging) applySlider(pctFromEvent(e)); }, { passive: true });
     window.addEventListener('mouseup',  function () { isDragging = false; wrap.style.cursor = 'ew-resize'; });
     window.addEventListener('touchend', function () { isDragging = false; });
 
-    /* ---- seamless loop (prevents black decode-gap frame) ---- */
+    /* ─── RAF-based sync loop ─── */
+    function startSyncLoop() {
+        if (syncRAF) cancelAnimationFrame(syncRAF);
+        function tick() {
+            if (!videoPro.paused && !videoPhone.paused) {
+                var diff = videoPro.currentTime - videoPhone.currentTime;
+                if (Math.abs(diff) > 0.25) {
+                    try { videoPro.currentTime = videoPhone.currentTime; } catch (e) {}
+                }
+            }
+            syncRAF = requestAnimationFrame(tick);
+        }
+        syncRAF = requestAnimationFrame(tick);
+    }
+    function stopSyncLoop() { if (syncRAF) { cancelAnimationFrame(syncRAF); syncRAF = null; } }
+
+    /* ─── Seamless loop (ended + near-end safety) ─── */
     function addSeamlessLoop(v) {
         v.loop = false;
+        v.addEventListener('ended', function () {
+            v.currentTime = 0; v.play().catch(function () {});
+        });
         v.addEventListener('timeupdate', function () {
-            if (v.readyState >= 2 && v.duration && v.currentTime >= v.duration - 0.2) {
-                v.currentTime = 0;
+            if (v.readyState >= 3 && v.duration && v.currentTime >= v.duration - 0.18) {
+                v.currentTime = 0; v.play().catch(function () {});
             }
         });
     }
     addSeamlessLoop(videoPhone);
     addSeamlessLoop(videoPro);
 
-    /* ---- sync: keep both playheads aligned ---- */
-    videoPhone.addEventListener('timeupdate', function () {
-        if (!videoPro.paused && !videoPro.seeking &&
-            Math.abs(videoPro.currentTime - videoPhone.currentTime) > 0.3) {
-            videoPro.currentTime = videoPhone.currentTime;
-        }
-    });
-
-    /* ---- load pair ---- */
-    var loadSeq = 0;
-
+    /* ─── Load a pair: wait for BOTH before playing ─── */
     function loadPair(idx) {
+        if (isBusy) return;
+        isBusy = true;
         var seq = ++loadSeq;
+
         currentPairIdx = (idx + PAIRS.length) % PAIRS.length;
         dots.forEach(function (d, i) { d.classList.toggle('active', i === currentPairIdx); });
 
-        // wipe pending handlers so stale canplay can't fire
-        videoPhone.oncanplay = null;
-        videoPro.oncanplay   = null;
-        videoPhone.pause();
-        videoPro.pause();
+        stopSyncLoop();
+        videoPhone.oncanplay = null; videoPhone.oncanplaythrough = null;
+        videoPro.oncanplay   = null; videoPro.oncanplaythrough   = null;
+        videoPhone.onerror   = null; videoPro.onerror            = null;
+        try { videoPhone.pause(); } catch (e) {}
+        try { videoPro.pause(); }   catch (e) {}
 
-        // set src first, then handlers, then load
-        videoPhone.src = CDN + '/' + PAIRS[currentPairIdx].phone + '/play_720p.mp4';
-        videoPro.src   = CDN + '/' + PAIRS[currentPairIdx].pro   + '/play_720p.mp4';
+        showOverlay();
 
-        videoPhone.oncanplay = function () {
-            if (seq !== loadSeq) return;
-            videoPhone.muted = true;
-            videoPhone.play().catch(function () {});
-        };
-        videoPro.oncanplay = function () {
-            if (seq !== loadSeq) return;
-            videoPro.muted = true;
-            videoPro.play().catch(function () {});
-        };
+        requestAnimationFrame(function () {
+            var pair = PAIRS[currentPairIdx];
+            videoPhone.src = CDN + '/' + pair.phone + '/play_720p.mp4';
+            videoPro.src   = CDN + '/' + pair.pro   + '/play_720p.mp4';
+            videoPhone.muted = videoPro.muted = true;
+            videoPhone.preload = videoPro.preload = 'auto';
 
-        videoPhone.load();
-        videoPro.load();
+            var phoneReady = false, proReady = false, started = false;
+
+            function tryStart() {
+                if (!phoneReady || !proReady || started || seq !== loadSeq) return;
+                started = true;
+                try { videoPhone.currentTime = 0; } catch(e) {}
+                try { videoPro.currentTime   = 0; } catch(e) {}
+
+                var p1 = videoPhone.play();
+                var p2 = videoPro.play();
+
+                function onPlaying() {
+                    requestAnimationFrame(function () {
+                        requestAnimationFrame(function () {
+                            if (seq !== loadSeq) return;
+                            hideOverlay();
+                            startSyncLoop();
+                            isBusy = false;
+                        });
+                    });
+                }
+                if (p1 && typeof p1.then === 'function') {
+                    Promise.all([p1, p2 || Promise.resolve()]).then(onPlaying).catch(function () {
+                        hideOverlay(); isBusy = false;
+                    });
+                } else { onPlaying(); }
+            }
+
+            function onPhoneReady() { phoneReady = true; videoPhone.oncanplaythrough = videoPhone.oncanplay = null; tryStart(); }
+            function onProReady()   { proReady   = true; videoPro.oncanplaythrough   = videoPro.oncanplay   = null; tryStart(); }
+
+            videoPhone.oncanplaythrough = onPhoneReady;
+            videoPro.oncanplaythrough   = onProReady;
+
+            // Fallback: if canplaythrough never fires (mobile/slow)
+            var fallbackTimer = setTimeout(function () {
+                videoPhone.oncanplay = onPhoneReady;
+                videoPro.oncanplay   = onProReady;
+                if (videoPhone.readyState >= 3) onPhoneReady();
+                if (videoPro.readyState >= 3)   onProReady();
+            }, 3000);
+
+            videoPhone.onerror = videoPro.onerror = function () {
+                clearTimeout(fallbackTimer); hideOverlay(); isBusy = false;
+            };
+
+            videoPhone.load();
+            videoPro.load();
+        });
     }
 
-    /* ---- pagination dots ---- */
+    /* ─── Dots & arrows ─── */
     dots.forEach(function (dot) {
         dot.addEventListener('click', function () {
             loadPair(parseInt(dot.getAttribute('data-idx'), 10));
         });
     });
-
-    /* ---- circular prev / next ---- */
     if (btnPrev) btnPrev.addEventListener('click', function () { loadPair(currentPairIdx - 1); });
     if (btnNext) btnNext.addEventListener('click', function () { loadPair(currentPairIdx + 1); });
 
-    /* ---- intro animation ---- */
+    /* ─── Intro sweep ─── */
     function introAnimation() {
         if (introPlayed) return;
         introPlayed = true;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
         var pos = 50, phase = 0, traveled = 0;
         function tick() {
             if (phase === 0) {
-                pos -= 0.55; traveled += 0.55;
-                applySlider(pos);
+                pos -= 0.55; traveled += 0.55; applySlider(pos);
                 if (traveled < 26) requestAnimationFrame(tick);
                 else { phase = 1; requestAnimationFrame(tick); }
             } else {
-                pos += 0.7;
-                applySlider(pos);
+                pos += 0.7; applySlider(pos);
                 if (pos < 50) requestAnimationFrame(tick);
                 else applySlider(50);
             }
         }
-        setTimeout(function () { requestAnimationFrame(tick); }, 1200);
+        setTimeout(function () { requestAnimationFrame(tick); }, 1400);
     }
 
-    /* ---- intersection observer ---- */
+    /* ─── Intersection observer ─── */
     if ('IntersectionObserver' in window) {
         var obs = new IntersectionObserver(function (entries) {
             if (entries[0].isIntersecting) {
@@ -4988,9 +5062,9 @@ function initStickyCta() {
         document.getElementById('baSection').classList.add('ba-revealed');
     }
 
-    /* ---- init ---- */
-    loadPair(0);
+    /* ─── Init ─── */
     applySlider(50);
+    loadPair(0);
 })();
 </script>
 
