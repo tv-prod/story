@@ -4829,6 +4829,16 @@ function initStickyCta() {
 <link href="https://assets.calendly.com/assets/external/widget.css" rel="stylesheet">
 <script src="https://assets.calendly.com/assets/external/widget.js" type="text/javascript" async></script>
 
+<!-- Meta Pixel Lead Event for Calendly -->
+<script>
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.event === 'calendly.event_scheduled') {
+    if (typeof fbq === 'function') {
+      fbq('track', 'Lead');
+    }
+  }
+});
+</script>
 <script>
 /* ===== Before/After Comparison Slider ===== */
 (function () {
