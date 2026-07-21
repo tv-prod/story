@@ -927,7 +927,7 @@
         .video-track {
             display: flex;
             gap: 14px;
-            padding: 8px 2px;
+            padding: 8px calc(50% - 105px);
         }
 
         .video-item {
@@ -936,7 +936,7 @@
             aspect-ratio: 9/16;
             border-radius: 16px;
             overflow: hidden;
-            scroll-snap-align: start;
+            scroll-snap-align: center;
             box-shadow: 0 8px 32px rgba(0,0,0,.55);
             background: #0d0d1e;
         }
@@ -3566,7 +3566,7 @@
         initCheckItems();
         initWaCarousel();
         initScrollReveal();
-        initParticles();
+        // initParticles call removed for performance
         initLogosCarousel();
         initVideoAutoplay();
         initStickyCta();
@@ -3854,52 +3854,7 @@ function initStickyCta() {
         if (!isOpen) item.classList.add('open');
     }
 
-    function initParticles() {
-        const canvas = document.getElementById('particleCanvas');
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        let W, H, particles;
-
-        function resize() {
-            W = canvas.width  = canvas.offsetWidth;
-            H = canvas.height = canvas.offsetHeight;
-        }
-
-        function makeParticle() {
-            return {
-                x: Math.random() * W,
-                y: Math.random() * H,
-                r: Math.random() * 1.8 + 0.4,
-                dx: (Math.random() - 0.5) * 0.3,
-                dy: (Math.random() - 0.5) * 0.3,
-                a: Math.random() * 0.5 + 0.1
-            };
-        }
-
-        function init() {
-            resize();
-            particles = Array.from({ length: 55 }, makeParticle);
-        }
-
-        function draw() {
-            ctx.clearRect(0, 0, W, H);
-            particles.forEach(p => {
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(0,212,255,${p.a})`;
-                ctx.fill();
-                p.x += p.dx;
-                p.y += p.dy;
-                if (p.x < 0 || p.x > W) p.dx *= -1;
-                if (p.y < 0 || p.y > H) p.dy *= -1;
-            });
-            requestAnimationFrame(draw);
-        }
-
-        init();
-        draw();
-        window.addEventListener('resize', () => { resize(); });
-    }
+        // initParticles removed for performance reasons
 
     function startCountdown() {
         const key = 'story_deadline';
@@ -4263,7 +4218,6 @@ function initStickyCta() {
 
     <!-- Solution Checklist -->
     <section class="solution-section" style="position:relative;overflow:hidden;">
-        <canvas id="particleCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;"></canvas>
         <div style="position:relative;z-index:1;">
         <h2 class="solution-title">ככה הסטורי שלכם הופך<br><span class="highlight">למכונה שמייצרת לכם כסף</span></h2>
         <div class="checklist">
@@ -4339,57 +4293,6 @@ function initStickyCta() {
 
     </section>
 
-    <!-- מי אנחנו -->
-    <section class="team-section">
-        <div class="section-label">מי אנחנו</div>
-        <h2 class="team-names">גל ואורן טל ויסמן</h2>
-        <div class="team-tagline">TV Production – חושבים קודם כמשווקים</div>
-
-        <div class="team-photos">
-            <div class="team-photo-card">
-                <img src="gal.jpg" alt="גל ויסמן">
-                <div class="photo-overlay"></div>
-                <div class="team-photo-info">
-                    <div class="team-photo-name">גל</div>
-                    <div class="team-photo-role">הפקה & ביצוע</div>
-                </div>
-            </div>
-            <div class="team-photo-card">
-                <img src="tal.jpg" alt="טל ויסמן">
-                <div class="photo-overlay"></div>
-                <div class="team-photo-info">
-                    <div class="team-photo-name">טל</div>
-                    <div class="team-photo-role">אסטרטגיה & תוכן</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="team-bio">
-            <div class="team-bio-intro">הקמנו את TV Production מתוך אמונה פשוטה:</div>
-            <div class="team-bio-headline">וידאו הוא כלי עסקי — לא רק קישוט.</div>
-            <div class="team-bio-lines">
-                <div class="team-bio-line">ראינו עסקים מציינים שנראים חובבניים על המסך.</div>
-                <div class="team-bio-line">ראינו כסף שנשרף על טייקים שלא עובדים בשביל אף אחד.</div>
-                <div class="team-bio-line">ראינו קמפיינים ממומנים שנכשלים כי אין תשתית אמון.</div>
-            </div>
-            <div class="team-bio-bold">המטרה שלנו ברורה: לגרום לתוכן שלכם לעבוד כמו מכונה משומנת שעובדת בשבילכם ומכניסה לכם כסף.</div>
-        </div>
-
-        <div class="team-stats">
-            <div class="team-stat">
-                <div class="team-stat-num star"><span class="star-icon">⭐</span> 4.9</div>
-                <div class="team-stat-label">דירוג ממוצע</div>
-            </div>
-            <div class="team-stat">
-                <div class="team-stat-num">6</div>
-                <div class="team-stat-label">שנות ניסיון</div>
-            </div>
-            <div class="team-stat">
-                <div class="team-stat-num">200+</div>
-                <div class="team-stat-label">לקוחות מרוצים</div>
-            </div>
-        </div>
-    </section>
 
     <!-- כתבה בעיתון -->
     <section class="press-section">
@@ -4543,27 +4446,6 @@ function initStickyCta() {
 
     </section>
 
-    <!-- Instagram / Works Section -->
-    <section class="instagram-section">
-        <h2 class="section-title" style="margin-bottom:36px;">הכי חשוב שתתרשמו!</h2>
-
-        <!-- Elfsight Instagram Feed -->
-        <div class="elfsight-wrap">
-            <script src="https://elfsightcdn.com/platform.js" async></script>
-            <div class="elfsight-app-f57a3ff2-3ba1-4816-ba2b-1bb73c9ffaa5" data-elfsight-app-lazy></div>
-        </div>
-
-        <!-- Follow button -->
-        <div style="text-align:center;">
-            <a href="https://www.instagram.com/tv_prod/" target="_blank" rel="noopener"
-               style="display:inline-flex;align-items:center;gap:10px;padding:14px 32px;border-radius:50px;font-size:16px;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045);box-shadow:0 4px 24px rgba(253,29,29,0.35);transition:transform 0.2s,box-shadow 0.2s;"
-               onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 32px rgba(253,29,29,0.5)'"
-               onmouseout="this.style.transform='';this.style.boxShadow='0 4px 24px rgba(253,29,29,0.35)'">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
-                עקבו אחרינו באינסטגרם
-            </a>
-        </div>
-    </section>
 
     <!-- FAQ -->
     <section class="faq-section">
